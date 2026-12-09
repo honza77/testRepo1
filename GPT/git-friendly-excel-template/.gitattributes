@@ -1,0 +1,5 @@
+# Keep OOXML workbooks intact; use tools/xlsx-diff.sh for readable XML-part diffs.
+*.xlsx binary
+*.xls binary
+*.xltx binary
+*.xlt binary
