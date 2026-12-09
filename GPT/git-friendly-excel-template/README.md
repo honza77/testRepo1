@@ -6,7 +6,7 @@ A separate, practical example showing how to keep an Excel workbook as a version
 
 - `src/main/resources/templates/monthly-report.xlsx` — the source workbook template (create it once with the demo, inspect it in Excel, then commit it to Git).
 - `src/main/scala/example/GenerateReport.scala` — loads the committed template and writes a separate generated workbook.
-- `tools/xlsx-diff.sh` — unpacks OOXML parts so changes inside an `.xlsx` can be inspected as text.
+- `bash tools/xlsx-diff.sh` — unpacks OOXML parts so changes inside an `.xlsx` can be inspected as text.
 - `.gitattributes` — tells Git to treat workbook files as binary for normal diffs (the helper script provides the readable alternative).
 
 ## Requirements
@@ -38,7 +38,7 @@ The example loads the template from the classpath, fills the customer/date/amoun
 An `.xlsx` file is a ZIP package containing XML parts. Git's normal line diff is not useful for the binary ZIP, so this project deliberately marks it binary. To compare two versions:
 
 ```bash
-tools/xlsx-diff.sh path/to/old.xlsx path/to/new.xlsx
+bash tools/xlsx-diff.sh path/to/old.xlsx path/to/new.xlsx
 ```
 
 The script extracts both workbooks into temporary directories and runs a recursive diff over their XML and relationship files. It requires `unzip` and `diff` (available on common Linux/macOS environments; on Windows use Git Bash or WSL).
@@ -47,7 +47,7 @@ For a quick check of a committed template against the previous commit:
 
 ```bash
 git show HEAD~1:GPT/git-friendly-excel-template/src/main/resources/templates/monthly-report.xlsx > /tmp/old.xlsx
-tools/xlsx-diff.sh /tmp/old.xlsx src/main/resources/templates/monthly-report.xlsx
+bash tools/xlsx-diff.sh /tmp/old.xlsx src/main/resources/templates/monthly-report.xlsx
 ```
 
 XML diffs can be noisy because Excel may reorder or rewrite XML. They are useful for review, but Excel remains the authoritative way to verify layout, formulas, print settings, and appearance.
