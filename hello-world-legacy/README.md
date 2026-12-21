@@ -179,3 +179,92 @@ Run directly with Java (after setting the three variables shown in section 4):
 java -cp "$jar;$scala;$commons" com.example.JavaHelloWorld
 java -cp "$jar;$scala;$commons" com.example.ScalaHelloWorld
 ~~~
+
+
+## 7. Optional: create a fat (uber) JAR
+
+The normal build above creates a regular JAR and keeps dependencies separate. If you ever want a **fat JAR**, you can use the Maven Shade Plugin to package the compiled classes and runtime dependencies into one JAR.
+
+This is an optional alternative. It does not change the normal build unless you add the plugin below to `pom.xml`.
+
+### Add the Maven Shade Plugin
+
+Inside the existing `<build><plugins>` section of `pom.xml`, add:
+
+~~~xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-shade-plugin</artifactId>
+    <version>3.5.3</version>
+    <executions>
+        <execution>
+            <phase>package</phase>
+            <goals>
+                <goal>shade</goal>
+            </goals>
+            <configuration>
+                <shadedArtifactAttached>false</shadedArtifactAttached>
+                <transformers>
+                    <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                        <!-- Pick the application you want 'java -jar' to launch. -->
+                        <mainClass>com.example.JavaHelloWorld</mainClass>
+                    </transformer>
+                </transformers>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+~~~
+
+Keep the plugin inside `<plugins>`, alongside the Scala, compiler, and exec plugins. The example above selects the Java application as the entry point.
+
+### Build and run the fat JAR
+
+Run:
+
+~~~powershell
+mvn clean package
+~~~
+
+The Shade Plugin replaces the normal project JAR with the shaded JAR (and normally keeps the original as an `original-...` file in `target`). Run it with:
+
+~~~powershell
+java -jar target\hello-world-legacy-1.0-SNAPSHOT.jar
+~~~
+
+The output should be:
+
+~~~text
+Hello from java!
+~~~
+
+The fat JAR contains the Scala library and Commons Lang too, even though this particular manifest starts the Java main class.
+
+### Make the Scala application the default entry point instead
+
+In the Shade Plugin configuration, change just the `<mainClass>` value to:
+
+~~~xml
+<mainClass>com.example.ScalaHelloWorld</mainClass>
+~~~
+
+Then rebuild:
+
+~~~powershell
+mvn clean package
+java -jar target\hello-world-legacy-1.0-SNAPSHOT.jar
+~~~
+
+Now the same fat JAR launches the Scala application and prints:
+
+~~~text
+Hello from scala!
+~~~
+
+### Important: one manifest entry point per JAR
+
+A JAR manifest has one `Main-Class` entry. Therefore, a single fat JAR can contain both applications, but `java -jar` launches only the one selected in the Shade Plugin configuration.
+
+If you want two independently runnable fat JARs, build once with `JavaHelloWorld` as the main class and save/copy the resulting JAR under a Java-specific filename; then change the main class to `ScalaHelloWorld`, build again, and save/copy that result under a Scala-specific filename. Both JARs will include the project classes and dependencies.
+
+The fat JAR is convenient for distribution: the target machine needs a compatible Java runtime, but does not need Maven, Scala, or separately installed dependency JARs.
