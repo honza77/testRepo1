@@ -1,138 +1,270 @@
-# Uninstall-RemoteMsi
+# Hello World: Java 8 + Scala 2.10.4 + Maven
 
-Tools to uninstall, list (and for testing, install) MSI products on remote Windows servers.
+A small mixed Java/Scala Maven project matching the versions visible in the supplied environment screenshot.
 
-| Tool | Location | Uninstall | List / search | Install | Error codes |
-|---|---|---|---|---|---|
-| PowerShell script | `Uninstall-RemoteMsi.ps1` | yes | yes | - | - |
-| PowerShell script v2 | `Uninstall-RemoteMsi.v2.ps1` | yes | yes | - | yes |
-| F# / .NET 8 console app | [`dotnet/`](dotnet/README.md) | yes | yes | yes | yes |
-| C# / .NET Framework 4.8.1 console app | [`netfx/`](netfx/README.md) | yes | yes | yes | yes |
-| Sample apps + test MSIs (WiX) | [`samples/`](samples/README.md) | | | | |
+| Tool | Version |
+|---|---:|
+| Java | 1.8.0_513 (Java 8) |
+| Scala | 2.10.4 |
+| Maven | 3.9.16 |
 
-All error codes, explanations and fixes: [ERROR-CODES.md](ERROR-CODES.md).
-Project state, decisions and open items (hand-off notes): [PROJECT-NOTES.md](PROJECT-NOTES.md).
+Both programs use **Apache Commons Lang 3.12.0** (StringUtils.capitalize) to demonstrate an external dependency.
 
-## PowerShell version
+## 1. Check your environment
 
-All PowerShell scripts target **Windows PowerShell 5.1** (they start with `#Requires -Version 5.1`)
-and also run in PowerShell 7. They use no PowerShell 6/7-only syntax, cmdlets, parameters or .NET
-APIs, and are plain ASCII, so the 5.1 encoding issue with BOM-less UTF-8 files doesn't apply.
-`tests/powershell/` checks both:
+Run these commands in a terminal:
 
-```powershell
-# Windows PowerShell 5.1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\powershell\Run-Tests.ps1
-# PowerShell 7 (any OS)
-pwsh -NoProfile -File ./tests/powershell/Run-Tests.ps1
-```
+~~~powershell
+java -version
+mvn -version
+scala -version
+scalac -version
+~~~
 
-`Run-Tests.ps1` runs both uninstall scripts against a fake server. `Mocks.ps1` replaces
-`Invoke-Command`, `Get-ItemProperty` and `Start-Process` with five fake products whose msiexec returns
-0, 3010, 1603, a 32-bit success and a hang. The runner checks statuses, error codes, `-WhatIf`,
-filters and process exit codes, then runs `Test-Ps51Compat.ps1`, a static check for PowerShell
-6/7-only constructs.
+Make sure Java uses the JDK 8 installation, Scala reports 2.10.4, and Maven reports 3.9.16. In Windows PowerShell, inspect JAVA_HOME and PATH with:
 
-## PowerShell script
+~~~powershell
+$env:JAVA_HOME
+$env:Path
+~~~
 
-`Uninstall-RemoteMsi.ps1` uninstalls MSI products from a list of remote Windows servers.
+## 2. Build both applications
 
-**Version 2** of the script, `Uninstall-RemoteMsi.v2.ps1`, sits beside the original. It reports every
-problem with an error code, an explanation and remediation steps (see [ERROR-CODES.md](ERROR-CODES.md)):
+From this directory (the one containing pom.xml):
 
-```powershell
-.\Uninstall-RemoteMsi.v2.ps1 -ComputerListPath .\servers.txt -MsiListPath .\msis.txt
-.\Uninstall-RemoteMsi.v2.ps1 -ListErrorCodes          # all error codes + process exit codes
-.\Uninstall-RemoteMsi.v2.ps1 -ExplainError MRU303     # explanation and fixes for one code
-Get-Help .\Uninstall-RemoteMsi.v2.ps1 -Full
-```
+~~~powershell
+mvn clean package
+~~~
 
-Additional v2 parameters: `-TimeoutMinutes`, `-Port`, `-Authentication`, `-SkipCertificateCheck`, `-SkipPreflight`.
-v2 also checks DNS and the WinRM TCP port before connecting, prints a summary of the codes found with
-fixes, adds an `ErrorCode` column to the CSV report, and sets process exit codes (0 OK, 1 partial
-failure, 2 invalid input, 3 credentials, 4 aborted, 5 no server reachable, 6 internal error,
-10 OK but reboot required).
+Maven downloads dependencies and build plugins on the first run, so network access may be required. The resulting application JAR is:
 
-An F# / .NET 8 console version with the same features (WinRM, WinRM over HTTPS, or WMI/DCOM transport)
-is in [`dotnet/`](dotnet/README.md).
+~~~text
+target\hello-world-legacy-1.0-SNAPSHOT.jar
+~~~
 
-## Usage
+This is a regular JAR, not a fat/uber JAR. It contains the compiled application classes, but not the Scala runtime or Commons Lang dependency JARs.
 
-```powershell
-# Servers and MSIs from files (prompts for credentials and confirmation)
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\examples\servers.txt -MsiListPath .\examples\msis.txt
+## 3. Run Java and Scala through Maven
 
-# Inline lists, dry run (shows what would be removed)
-.\Uninstall-RemoteMsi.ps1 -ComputerName SRV01,SRV02 -MsiName 'Contoso Agent*' -WhatIf
+These are the easiest commands while developing:
 
-# Unattended: pre-built credential, skip confirmation, custom report path
-$cred = Get-Credential
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\servers.txt -MsiListPath .\msis.txt `
-    -Credential $cred -Confirm:$false -ReportPath C:\Reports\uninstall.csv
+Java:
 
-# List installed MSIs (nothing is uninstalled), optionally filtered
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\servers.txt -ListInstalled
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\servers.txt -ListInstalled -Filter contoso,agent
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\servers.txt -ListInstalled -FilterMode Wildcard -Filter '*Visual C++ 20??*'
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\servers.txt -ListInstalled -FilterMode Regex -Filter '^Contoso (Agent|Monitor)'
-```
+~~~powershell
+mvn exec:java "-Dexec.mainClass=com.example.JavaHelloWorld"
+~~~
 
-### Credentials
+Expected output:
 
-If `-Credential` isn't given, the script prompts with the standard `Get-Credential` pop-up window.
-Add `-ConsoleCredential` to type the user name and (masked) password in the console instead, e.g. over
-SSH or a remote shell. `-UserName CONTOSO\admin` pre-fills the user name in either mode.
+~~~text
+Hello from java!
+~~~
 
-```powershell
-.\Uninstall-RemoteMsi.ps1 -ComputerListPath .\servers.txt -MsiListPath .\msis.txt -ConsoleCredential -UserName CONTOSO\admin
-```
+Scala:
 
-### Listing / searching installed MSIs
+~~~powershell
+mvn exec:java "-Dexec.mainClass=com.example.ScalaHelloWorld"
+~~~
 
-`-ListInstalled` connects to the servers and lists the installed MSI products (name, version,
-publisher, product code, 32/64-bit) on screen and to `.\MsiInventory_<timestamp>.csv`.
-`-Filter` takes one or more patterns; a product is shown if its name, publisher or product code
-matches any of them. All modes are case-insensitive. `-FilterMode` picks how patterns are read:
+Expected output:
 
-| `-FilterMode` | Meaning | Example |
-|---|---|---|
-| `Substring` (default) | Plain text, field must contain it | `contoso` |
-| `Wildcard` | PowerShell `-like` (`*`, `?`, `[a-z]`); must match the **whole** field | `*Visual C++ 20??*` |
-| `Regex` | .NET regular expression, matches anywhere unless anchored | `^Contoso (Agent\|Monitor)` |
+~~~text
+Hello from scala!
+~~~
 
-Invalid wildcard/regex patterns are rejected before any server is contacted. Use it to find the exact names or
-product codes for your MSI list file.
+Maven supplies the runtime classpath, including Commons Lang and the Scala library.
 
-Inline parameters and files can be combined; lists are merged and de-duplicated.
+## 4. Run the packaged JAR directly with Java (no Maven at runtime)
 
-| Parameter | Description |
-|---|---|
-| `-ComputerName` | Server host names |
-| `-ComputerListPath` | Text file, one server per line |
-| `-MsiName` | MSI display names (wildcards OK) or product code GUIDs |
-| `-MsiListPath` | Text file, one MSI name/GUID per line |
-| `-ListInstalled` | List installed MSIs instead of uninstalling |
-| `-Filter` | Pattern(s) to search for in list mode (matches name, publisher or product code) |
-| `-FilterMode` | `Substring` (default), `Wildcard` or `Regex` |
-| `-Credential` | Credentials; prompted if omitted |
-| `-UserName` | Pre-fill the user name when prompting (only the password is asked) |
-| `-ConsoleCredential` | Prompt for user name/password in the console instead of a pop-up window |
-| `-UseSSL` | Use WinRM over HTTPS |
-| `-ThrottleLimit` | Parallel servers (default 16) |
-| `-ReportPath` | CSV report path (default `.\MsiUninstallReport_<timestamp>.csv`) |
-| `-RemoteLogFolder` | msiexec log folder on servers (default `C:\Windows\Temp\MsiUninstallLogs`) |
-| `-WhatIf` / `-Confirm:$false` | Dry run / skip the confirmation prompt |
+You do **not** need Maven to launch the application. However, because this project creates a regular JAR, Java must be given the paths to the dependency JARs as well.
 
-In list files, blank lines and lines starting with `#` are ignored.
+After a successful Maven build, the dependencies are normally in your local Maven repository under:
 
-## Requirements
+- `%USERPROFILE%\.m2\repository\org\scala-lang\scala-library\2.10.4\scala-library-2.10.4.jar`
+- `%USERPROFILE%\.m2\repository\org\apache\commons\commons-lang3\3.12.0\commons-lang3-3.12.0.jar`
 
-- PowerShell Remoting (WinRM) enabled on the targets (`Enable-PSRemoting`).
-- The account must be a local administrator on the targets.
+Open **Windows PowerShell** in the project directory and run the Java example:
 
-## How it works
+~~~powershell
+$jar = "target\hello-world-legacy-1.0-SNAPSHOT.jar"
+$scala = "$env:USERPROFILE\.m2\repository\org\scala-lang\scala-library\2.10.4\scala-library-2.10.4.jar"
+$commons = "$env:USERPROFILE\.m2\repository\org\apache\commons\commons-lang3\3.12.0\commons-lang3-3.12.0.jar"
 
-Installed MSI products are found via the registry Uninstall keys (64- and 32-bit),
-not `Win32_Product` (which triggers an MSI repair of every product). Each match is removed with
-`msiexec /x {ProductCode} /qn /norestart /l*v <log>`. Exit codes 0, 3010 and 1641 count as success
-(the last two mean a reboot is needed); 1618 (another install running) is retried up to 5 times.
+java -cp "$jar;$scala;$commons" com.example.JavaHelloWorld
+~~~
+
+Run the Scala example:
+
+~~~powershell
+java -cp "$jar;$scala;$commons" com.example.ScalaHelloWorld
+~~~
+
+Expected outputs are `Hello from java!` and `Hello from scala!`.
+
+**Important classpath details:**
+
+- Windows uses a semicolon (`;`) between classpath entries. On Linux/macOS, use a colon (`:`) and adjust the Maven repository path as needed.
+- The dependency paths above assume Maven's default local repository location. If your Maven `settings.xml` changes `localRepository`, update the paths accordingly.
+- The dependency JARs must actually exist at those paths. Having Scala installed somewhere on the computer is not by itself enough; the runtime needs the Scala library JAR on its classpath. Use the version specified by this project.
+- You need a compatible Java runtime (Java 8 for this example) to launch the program. Maven and the Scala command-line tools are not needed at runtime.
+- A plain `java -jar ...` command is not configured for this regular JAR: it has no single main class in its manifest, and its dependencies are not bundled. Use the `java -cp ...` commands above instead.
+
+If the dependency JARs are missing, run `mvn clean package` once with network access; Maven will normally download them into its local repository.
+
+## 5. Project layout
+
+~~~text
+.
+├── pom.xml
+├── README.md
+├── .gitignore
+└── src/
+    └── main/
+        ├── java/com/example/JavaHelloWorld.java
+        └── scala/com/example/ScalaHelloWorld.scala
+~~~
+
+- **pom.xml**: project coordinates, Java/Scala versions, dependencies, and build plugins.
+- **src/main/java**: Java source code.
+- **src/main/scala**: Scala source code.
+- **scala-library**: Scala standard library.
+- **commons-lang3**: third-party library used by both examples.
+- **target/**: generated build output, ignored by Git.
+
+## 6. Adding another library
+
+Add a dependency inside the dependencies element in pom.xml. For example, Guava 32.1.3-jre supports Java 8:
+
+~~~xml
+<dependency>
+    <groupId>com.google.guava</groupId>
+    <artifactId>guava</artifactId>
+    <version>32.1.3-jre</version>
+</dependency>
+~~~
+
+Then run:
+
+~~~powershell
+mvn clean package
+~~~
+
+Maven resolves the dependency and makes it available to both Java and Scala code. If you launch directly with `java -cp`, you must also add the new dependency JAR to the classpath.
+
+## Compatibility notes
+
+- Scala is intentionally pinned to **2.10.4**; do not casually upgrade it if you need to reproduce this legacy environment.
+- Scala 2.10.4 is old. Use a **JDK 8** toolchain; newer JDKs may expose compiler/module compatibility problems.
+- Build plugins are explicitly versioned. If Maven cannot download a plugin or dependency, check proxy/network settings and your Maven `settings.xml`.
+- This is a learning sample, not a recommendation to use end-of-life language versions for new production systems.
+
+## Quick command summary
+
+Build:
+
+~~~powershell
+mvn clean package
+~~~
+
+Run with Maven:
+
+~~~powershell
+mvn exec:java "-Dexec.mainClass=com.example.JavaHelloWorld"
+mvn exec:java "-Dexec.mainClass=com.example.ScalaHelloWorld"
+~~~
+
+Run directly with Java (after setting the three variables shown in section 4):
+
+~~~powershell
+java -cp "$jar;$scala;$commons" com.example.JavaHelloWorld
+java -cp "$jar;$scala;$commons" com.example.ScalaHelloWorld
+~~~
+
+
+## 7. Optional: create a fat (uber) JAR
+
+The normal build above creates a regular JAR and keeps dependencies separate. If you ever want a **fat JAR**, you can use the Maven Shade Plugin to package the compiled classes and runtime dependencies into one JAR.
+
+This is an optional alternative. It does not change the normal build unless you add the plugin below to `pom.xml`.
+
+### Add the Maven Shade Plugin
+
+Inside the existing `<build><plugins>` section of `pom.xml`, add:
+
+~~~xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-shade-plugin</artifactId>
+    <version>3.5.3</version>
+    <executions>
+        <execution>
+            <phase>package</phase>
+            <goals>
+                <goal>shade</goal>
+            </goals>
+            <configuration>
+                <shadedArtifactAttached>false</shadedArtifactAttached>
+                <transformers>
+                    <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                        <!-- Pick the application you want 'java -jar' to launch. -->
+                        <mainClass>com.example.JavaHelloWorld</mainClass>
+                    </transformer>
+                </transformers>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+~~~
+
+Keep the plugin inside `<plugins>`, alongside the Scala, compiler, and exec plugins. The example above selects the Java application as the entry point.
+
+### Build and run the fat JAR
+
+Run:
+
+~~~powershell
+mvn clean package
+~~~
+
+The Shade Plugin replaces the normal project JAR with the shaded JAR (and normally keeps the original as an `original-...` file in `target`). Run it with:
+
+~~~powershell
+java -jar target\hello-world-legacy-1.0-SNAPSHOT.jar
+~~~
+
+The output should be:
+
+~~~text
+Hello from java!
+~~~
+
+The fat JAR contains the Scala library and Commons Lang too, even though this particular manifest starts the Java main class.
+
+### Make the Scala application the default entry point instead
+
+In the Shade Plugin configuration, change just the `<mainClass>` value to:
+
+~~~xml
+<mainClass>com.example.ScalaHelloWorld</mainClass>
+~~~
+
+Then rebuild:
+
+~~~powershell
+mvn clean package
+java -jar target\hello-world-legacy-1.0-SNAPSHOT.jar
+~~~
+
+Now the same fat JAR launches the Scala application and prints:
+
+~~~text
+Hello from scala!
+~~~
+
+### Important: one manifest entry point per JAR
+
+A JAR manifest has one `Main-Class` entry. Therefore, a single fat JAR can contain both applications, but `java -jar` launches only the one selected in the Shade Plugin configuration.
+
+If you want two independently runnable fat JARs, build once with `JavaHelloWorld` as the main class and save/copy the resulting JAR under a Java-specific filename; then change the main class to `ScalaHelloWorld`, build again, and save/copy that result under a Scala-specific filename. Both JARs will include the project classes and dependencies.
+
+The fat JAR is convenient for distribution: the target machine needs a compatible Java runtime, but does not need Maven, Scala, or separately installed dependency JARs.

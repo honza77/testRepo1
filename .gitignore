@@ -1,10 +1,6 @@
-bin/
-obj/
-TestResults/
-*.user
-.vs/
-MsiInventory_*.csv
-MsiUninstallReport_*.csv
-MsiInstallReport_*.csv
-artifacts/
-GPT/install.log
+target/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
